@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BezBets Payout Lookup</title>
+<meta name="description" content="Look up a BezBets slip's payout code by its ticket number.">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Payout lookup">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--red:#e4002b;--card:light-dark(#f4f4f4,#181818);--ok:light-dark(#0a7d32,#38c46a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+.btn{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:transparent;font-weight:600}
+.btn.primary{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:default}
+.big{font:800 clamp(30px,5vw,46px)/1.02 Archivo,system-ui,sans-serif;font-stretch:112%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:8px solid var(--ink)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-top:18px;padding-bottom:6px}
+h1{margin:0}
+h1 span{color:var(--red)}
+.sub{color:var(--mut);margin-top:4px}
+</style>
+<header><div class="wrap">
+  <div><h1 class="big">Payout <span>lookup</span></h1><div class="sub" id="sub">Ticket numbers and payout codes from your shop PCs</div></div>
+  <button class="btn" id="settingsBtn">Settings</button>
+</div></header>
+
+<style>
+.find{background:var(--ink);color:var(--bg);margin-top:16px}
+.find .wrap{padding-top:22px;padding-bottom:24px}
+.find form{display:flex;gap:10px;flex-wrap:wrap}
+.find label{display:block;font-weight:600;margin-bottom:8px}
+.find input{flex:1 1 260px;min-height:64px;font:800 clamp(24px,4vw,34px) Archivo,system-ui,sans-serif;font-stretch:112%;letter-spacing:.02em;padding:0 16px;border:0;background:var(--bg);color:var(--ink)}
+.find button{min-height:64px;padding:0 28px;border:0;background:var(--red);color:#fff;font-weight:700;font-size:18px}
+#result{margin-top:18px;min-height:20px}
+.hit{display:grid;grid-template-columns:auto 1fr;gap:6px 28px;align-items:end}
+.hit .k{color:color-mix(in srgb,var(--bg) 65%,var(--ink));font-size:14px}
+.hit .code{font:800 clamp(44px,9vw,84px)/1 Archivo,system-ui,sans-serif;font-stretch:112%;color:#fff;background:var(--red);padding:6px 14px;display:inline-block}
+.hit .meta{grid-column:1/-1;color:color-mix(in srgb,var(--bg) 75%,var(--ink))}
+.hit button{min-height:44px;border:2px solid var(--bg);background:transparent;color:var(--bg);padding:0 14px;font-weight:600}
+.miss{font-size:18px}
+@media(max-width:600px){.hit{grid-template-columns:1fr}.find button{flex:1 1 100%}}
+</style>
+<section class="find"><div class="wrap">
+  <form id="findForm" autocomplete="off">
+    <label for="tno" style="flex-basis:100%">Ticket number</label>
+    <input id="tno" inputmode="numeric" placeholder="e.g. 765674513" aria-label="Ticket number">
+    <button type="submit">Find payout code</button>
+  </form>
+  <div id="result" aria-live="polite"></div>
+</div></section>
+
+<style>
+#agents{display:flex;gap:10px;overflow-x:auto;padding:18px 0 6px}
+.agent{flex:none;border-left:4px solid var(--ok);background:var(--card);padding:8px 12px;min-width:190px}
+.agent.stale{border-color:var(--red)}
+.agent b{display:block}
+.agent small{color:var(--mut);display:block;font-size:13px}
+.agent .err{color:var(--red)}
+</style>
+<div class="wrap"><div id="agents"></div></div>
+
+<style>
+.list h2{font:800 24px/1.1 Archivo,system-ui,sans-serif;font-stretch:112%;margin:18px 0 10px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}
+.tools label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px;flex:1 1 170px}
+.tools input,.tools select{min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+table{width:100%;border-collapse:collapse}
+th{text-align:start;font-size:13px;color:var(--mut);font-weight:500;border-bottom:2px solid var(--ink);padding:6px 8px}
+td{padding:9px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td.t{font-weight:600}
+td.p{font:800 18px Archivo,system-ui,sans-serif;font-stretch:112%}
+tr.new td{background:color-mix(in srgb,var(--red) 12%,transparent)}
+.foot{display:flex;justify-content:center;padding:16px 0 40px;color:var(--mut)}
+@media(max-width:600px){table{font-size:14px}th:nth-child(4),td:nth-child(4){display:none}}
+</style>
+<section class="wrap list">
+  <h2>Recent tickets</h2>
+  <form class="tools" id="tools">
+    <label>PC<select id="fpc"><option value="">All PCs</option></select></label>
+    <label>Day<input type="date" id="fday"></label>
+    <button class="btn" type="button" id="csvBtn">Export day as CSV</button>
+  </form>
+  <table><thead><tr><th>Printed</th><th>Ticket</th><th>Payout code</th><th>PC</th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="foot" id="foot"></div>
+</section>
+
+<style>
+dialog{border:0;padding:0;max-width:min(560px,96vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}
+#setupForm{padding:24px}
+#setupForm h2{font:800 28px/1.1 Archivo,system-ui,sans-serif;font-stretch:112%;margin:0 0 6px}
+#setupForm label{display:flex;flex-direction:column;gap:4px;margin-top:14px;font-size:13px;color:var(--mut)}
+#setupForm input{min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+#setupForm p{margin:6px 0 0;color:var(--mut)}
+#setErr{color:var(--red);min-height:1.5em;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;display:none}
+</style>
+<dialog id="setup">
+  <form id="setupForm">
+    <h2>Connect</h2>
+    <p>Paste the viewer key from <b>BezSpool viewer key.txt</b>. It's remembered in this browser only.</p>
+    <label>API address<input id="sUrl" autocomplete="off" spellcheck="false"></label>
+    <label>Viewer key<input id="sKey" type="password" autocomplete="off" spellcheck="false"></label>
+    <div id="setErr"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Connect</button><button class="btn" type="button" id="sForget">Forget key</button><button class="btn" type="button" id="sClose">Close</button></div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+{
+const DEFAULT_API = "https://eaaiccgguqkylgsufdjf.supabase.co/functions/v1/spool";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem("bezspool." + k) || ""; } catch { return ""; } },
+  set(k, v) { try { v ? localStorage.setItem("bezspool." + k, v) : localStorage.removeItem("bezspool." + k); } catch {} },
+};
+let API = store.get("api") || DEFAULT_API, KEY = store.get("key");
+let rows = [], loading = false, topSeen = null;
+
+function toast(m) { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), 2600); }
+const when = (iso) => iso ? new Date(iso).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 172800 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; };
+const kb = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+const fmtNo = (n) => String(n);
+
+async function api(path, raw) {
+  const r = await fetch(API + path, { headers: { "x-viewer-key": KEY } });
+  if (r.status === 401) { openSetup("That key was not accepted."); throw new Error("unauthorized"); }
+  if (!r.ok && r.status !== 400) throw new Error("HTTP " + r.status);
+  return raw ? r : r.json();
+}
+
+// ---- lookup ----
+$("findForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const no = $("tno").value.replace(/\D/g, "");
+  const out = $("result");
+  if (!no) { out.innerHTML = `<div class="miss">Type a ticket number.</div>`; return; }
+  out.innerHTML = `<div class="miss">Looking up ${esc(no)}…</div>`;
+  try {
+    const r = await api("/ticket?no=" + encodeURIComponent(no));
+    if (!r.found) { out.innerHTML = `<div class="miss">No ticket <b>${esc(no)}</b> found. Check the number, or the PC that printed it may not have uploaded yet.</div>`; return; }
+    out.innerHTML = `<div class="hit">
+      <div><div class="k">Payout code</div><div class="code" id="pcode">${esc(r.payout_code)}</div></div>
+      <div><button type="button" id="copyBtn">Copy code</button></div>
+      <div class="meta">Ticket <b>#${esc(r.ticket_no)}</b> · printed ${esc(new Date(r.printed_at).toLocaleString())} · ${esc(r.pc_name)}</div></div>`;
+    $("copyBtn").onclick = async () => { try { await navigator.clipboard.writeText(r.payout_code); toast("Copied " + r.payout_code); } catch { toast("Couldn't copy - select the code instead"); } };
+  } catch (err) { if (err.message !== "unauthorized") out.innerHTML = `<div class="miss">Couldn't reach the server (${esc(err.message)}).</div>`; }
+});
+
+// ---- PCs ----
+async function loadOverview() {
+  const o = await api("/overview");
+  const per = o.tickets?.per_pc || {};
+  const names = [...new Set([...(o.agents || []).map((a) => a.pc_name), ...Object.keys(per)])].sort();
+  const sel = $("fpc"), cur = sel.value;
+  sel.innerHTML = `<option value="">All PCs</option>` + names.map((n) => `<option>${esc(n)}</option>`).join("");
+  sel.value = names.includes(cur) ? cur : "";
+  $("agents").innerHTML = (o.agents || []).map((a) => {
+    const stale = Date.now() - new Date(a.last_seen) > 15 * 60 * 1000;
+    const p = per[a.pc_name] || {};
+    const old = a.version && a.version.startsWith("1.");
+    return `<div class="agent${stale || old ? " stale" : ""}"><b>${esc(a.pc_name)}</b>
+      <small>${stale ? "Not heard from " : "Online · "}${esc(ago(a.last_seen))}${a.queued ? " · " + esc(a.queued) + " waiting" : ""}</small>
+      <small>${esc(p.today || 0)} ticket${p.today === 1 ? "" : "s"} today · ${esc((p.total || 0).toLocaleString())} total</small>
+      ${old ? `<small class="err">Old version ${esc(a.version)} - run install.bat with the new version</small>` : a.last_error ? `<small class="err" title="${esc(a.last_error)}">${esc(a.last_error.slice(20, 70))}</small>` : ""}</div>`;
+  }).join("");
+  const t = o.tickets || {};
+  $("sub").textContent = `${(t.total || 0).toLocaleString()} tickets · ${kb(t.bytes || 0)} of ${o.max_mb} MB · kept ${o.retention_days} days`;
+}
+
+// ---- recent list ----
+function dayRange() {
+  if (!$("fday").value) return null;
+  const [y, m, d] = $("fday").value.split("-").map(Number);
+  return [new Date(y, m - 1, d).toISOString(), new Date(y, m - 1, d + 1).toISOString()];
+}
+function query(before) {
+  const p = new URLSearchParams({ limit: "100" });
+  if ($("fpc").value) p.set("pc", $("fpc").value);
+  const r = dayRange(); if (r) { p.set("from", r[0]); p.set("to", r[1]); }
+  if (before) p.set("before", before);
+  return "/recent?" + p;
+}
+async function loadRows(more) {
+  if (loading || !KEY) return;
+  loading = true;
+  try {
+    const r = await api(query(more && rows.length ? rows[rows.length - 1].printed_at : ""));
+    const fresh = new Set();
+    if (!more && topSeen) for (const t of r.tickets) { if (t.printed_at > topSeen) fresh.add(t.ticket_no); }
+    rows = more ? rows.concat(r.tickets) : r.tickets;
+    if (!more && rows.length) topSeen = rows[0].printed_at;
+    $("rows").innerHTML = rows.length ? rows.map((t) => `<tr class="${fresh.has(t.ticket_no) ? "new" : ""}"><td>${esc(when(t.printed_at))}</td><td class="t">${esc(fmtNo(t.ticket_no))}</td><td class="p">${esc(t.payout_code)}</td><td>${esc(t.pc_name)}</td></tr>`).join("")
+      : `<tr><td colspan="4" style="color:var(--mut);padding:30px 8px">No tickets${dayRange() ? " on this day" : " yet"}.</td></tr>`;
+    $("foot").innerHTML = r.tickets.length === 100 ? `<button class="btn" id="more">Show older</button>` : (rows.length ? `${rows.length} shown` : "");
+  } catch (e) { if (e.message !== "unauthorized") toast("Couldn't load tickets: " + e.message); }
+  finally { loading = false; }
+}
+$("foot").addEventListener("click", (e) => { if (e.target.id === "more") loadRows(true); });
+for (const id of ["fpc", "fday"]) $(id).addEventListener("change", () => { topSeen = null; loadRows(false); });
+
+$("csvBtn").onclick = async () => {
+  let r = dayRange();
+  if (!r) { const d = new Date(); r = [new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString(), new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString()]; }
+  try {
+    const res = await api(`/export?from=${encodeURIComponent(r[0])}&to=${encodeURIComponent(r[1])}`, true);
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `tickets_${($("fday").value || new Date().toLocaleDateString("en-CA"))}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { if (e.message !== "unauthorized") toast("Export failed: " + e.message); }
+};
+
+// ---- setup ----
+function openSetup(msg) { $("sUrl").value = API; $("sKey").value = KEY; $("setErr").textContent = msg || ""; if (!$("setup").open) $("setup").showModal(); }
+$("setupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  API = $("sUrl").value.trim().replace(/\/+$/, "") || DEFAULT_API;
+  KEY = $("sKey").value.trim();
+  $("setErr").textContent = "Checking…";
+  try {
+    const r = await fetch(API + "/overview", { headers: { "x-viewer-key": KEY } });
+    if (!r.ok) throw new Error(r.status === 401 ? "That key was not accepted." : "Server said " + r.status);
+    store.set("api", API === DEFAULT_API ? "" : API); store.set("key", KEY);
+    $("setup").close(); refresh(); $("tno").focus();
+  } catch (err) { $("setErr").textContent = err.message === "Failed to fetch" ? "Can't reach the server - check the internet connection." : err.message; }
+});
+$("sForget").onclick = () => { store.set("key", ""); KEY = ""; $("sKey").value = ""; };
+$("sClose").onclick = () => $("setup").close();
+$("settingsBtn").onclick = () => openSetup();
+
+async function refresh() {
+  if (!KEY) return openSetup();
+  try { await loadOverview(); } catch (e) { if (e.message !== "unauthorized") toast("Couldn't reach the server: " + e.message); return; }
+  loadRows(false);
+}
+setInterval(() => { if (!document.hidden && KEY && !$("setup").open) { loadOverview().catch(() => {}); if (!$("fday").value) loadRows(false); } }, 30000);
+refresh();
+$("tno").focus();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
