@@ -180,10 +180,13 @@ async function loadOverview() {
   $("agents").innerHTML = (o.agents || []).map((a) => {
     const stale = Date.now() - new Date(a.last_seen) > 15 * 60 * 1000;
     const p = per[a.pc_name] || {};
+    const flagged = a.info?.uploads_paused || (a.info && a.info.keep_printed_jobs === false);
     const old = a.version && a.version.startsWith("1.");
-    return `<div class="agent${stale || old ? " stale" : ""}"><b>${esc(a.pc_name)}</b>
+    return `<div class="agent${stale || old || flagged ? " stale" : ""}"><b>${esc(a.pc_name)}</b>
       <small>${stale ? "Not heard from " : "Online · "}${esc(ago(a.last_seen))}${a.queued ? " · " + esc(a.queued) + " waiting" : ""}</small>
-      <small>${esc(p.today || 0)} ticket${p.today === 1 ? "" : "s"} today · ${esc((p.total || 0).toLocaleString())} total</small>
+      <small>${esc(p.today || 0)} ticket${p.today === 1 ? "" : "s"} today · ${esc((p.total || 0).toLocaleString())} total · v${esc(a.version || "?")}</small>
+      ${a.info?.uploads_paused ? `<small class="err">Uploads paused</small>` : ""}
+      ${a.info && a.info.keep_printed_jobs === false ? `<small class="err">Keep printed documents: off</small>` : ""}
       ${old ? `<small class="err">Old version ${esc(a.version)} - run install.bat with the new version</small>` : a.last_error ? `<small class="err" title="${esc(a.last_error)}">${esc(a.last_error.slice(20, 70))}</small>` : ""}</div>`;
   }).join("");
   const t = o.tickets || {};
