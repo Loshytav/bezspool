@@ -170,6 +170,14 @@ $("findForm").addEventListener("submit", async (e) => {
 });
 
 // ---- PCs ----
+// errors start with their local time ("2026-12-20 06:53:40 ..."); only show ones from the last 30 minutes
+function recentErr(e) {
+  if (!e) return false;
+  const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(e);
+  if (!m) return true;
+  const t = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
+  return Date.now() - t < 30 * 60 * 1000;
+}
 async function loadOverview() {
   const o = await api("/overview");
   const per = o.tickets?.per_pc || {};
@@ -187,7 +195,7 @@ async function loadOverview() {
       <small>${esc(p.today || 0)} ticket${p.today === 1 ? "" : "s"} today · ${esc((p.total || 0).toLocaleString())} total · v${esc(a.version || "?")}</small>
       ${a.info?.uploads_paused ? `<small class="err">Uploads paused</small>` : ""}
       ${a.info && a.info.keep_printed_jobs === false ? `<small class="err">Keep printed documents: off</small>` : ""}
-      ${old ? `<small class="err">Old version ${esc(a.version)} - run install.bat with the new version</small>` : a.last_error ? `<small class="err" title="${esc(a.last_error)}">${esc(a.last_error.slice(20, 70))}</small>` : ""}</div>`;
+      ${old ? `<small class="err">Old version ${esc(a.version)} - run install.bat with the new version</small>` : recentErr(a.last_error) ? `<small class="err" title="${esc(a.last_error)}">${esc(a.last_error.slice(20, 70))}</small>` : ""}</div>`;
   }).join("");
   const t = o.tickets || {};
   $("sub").textContent = `${(t.total || 0).toLocaleString()} tickets · ${kb(t.bytes || 0)} of ${o.max_mb} MB · kept ${o.retention_days} days`;
